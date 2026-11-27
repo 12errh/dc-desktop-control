@@ -11,7 +11,7 @@ accident.
 ## Install
 
 ```sh
-git clone <repository-url> dc
+git clone https://github.com/12errh/dc-desktop-control.git dc
 cd dc
 ./scripts/install.sh
 dc start
