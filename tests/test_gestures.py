@@ -227,3 +227,39 @@ def test_two_palms_close_again_after_release():
     for i in range(12):
         events.extend(machine.update(hands[0], 3.1 + i * 0.1, hands=hands))
     assert len([e for e in events if e.kind == "kill"]) == 1
+
+
+def test_thumb_out_pose_is_not_a_workspace_number():
+    cfg = GestureConfig(start_hold_ms=1, number_hold_ms=100)
+    machine = GestureMachine(cfg)
+    activate(machine)
+    events = []
+    for i in range(8):
+        events.extend(machine.update(make_fingers(1, thumb=True), 0.1 + i * 0.1))
+    assert not [e for e in events if e.kind == "workspace"]
+
+
+def test_l_shape_opens_launcher_after_hold():
+    cfg = GestureConfig(start_hold_ms=1, launcher_hold_ms=300)
+    machine = GestureMachine(cfg)
+    activate(machine)
+    events = []
+    for i in range(6):
+        events.extend(machine.update(make_fingers(1, thumb=True), 0.1 + i * 0.1))
+    launchers = [e for e in events if e.kind == "launcher"]
+    assert len(launchers) == 1, events
+    more = machine.update(make_fingers(1, thumb=True), 1.0)
+    assert not [e for e in more if e.kind == "launcher"]
+
+
+def test_launcher_pose_rearms_after_drop():
+    cfg = GestureConfig(start_hold_ms=1, launcher_hold_ms=100, number_hold_ms=1000)
+    machine = GestureMachine(cfg)
+    activate(machine)
+    for i in range(3):
+        machine.update(make_fingers(1, thumb=True), 0.1 + i * 0.1)
+    machine.update(make_hand("Open_Palm"), 0.45)
+    events = []
+    for i in range(3):
+        events.extend(machine.update(make_fingers(1, thumb=True), 0.6 + i * 0.1))
+    assert [e for e in events if e.kind == "launcher"]
