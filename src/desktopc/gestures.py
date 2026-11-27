@@ -204,8 +204,18 @@ def is_pinched(obs: HandObservation | None, cfg: GestureConfig) -> bool:
     return _distance(obs.landmarks[4], obs.landmarks[8]) / size <= _PINCH_MAX_DISTANCE
 
 
+def _thumb_out(obs: HandObservation) -> bool:
+    """Thumb tip is away from the index knuckle: sideways instead of tucked.
+
+    The MediaPipe thumb extension ratio is unreliable for a sideways thumb, so
+    this uses the tip-to-index-knuckle distance in hand-size units.
+    """
+    size = max(hand_size(obs), 1e-6)
+    return _distance(obs.landmarks[4], obs.landmarks[5]) / size > 0.45
+
+
 def is_launcher_pose(obs: HandObservation | None, cfg: GestureConfig) -> bool:
-    """L-shape: thumb and index extended and apart, other three fingers curled."""
+    """L-shape: index up, thumb out sideways, other three fingers curled."""
     if not is_valid_hand(obs, cfg):
         return False
     assert obs is not None
@@ -213,11 +223,11 @@ def is_launcher_pose(obs: HandObservation | None, cfg: GestureConfig) -> bool:
     if size <= 0:
         return False
     ratios = finger_ratios(obs.landmarks)
-    if ratios.get("thumb", 0.0) <= _THUMB_EXTENDED_RATIO:
-        return False
     if ratios.get("index", 0.0) <= _EXTENDED_RATIO:
         return False
     if any(ratios.get(name, 0.0) > _EXTENDED_RATIO for name in ("middle", "ring", "pinky")):
+        return False
+    if not _thumb_out(obs):
         return False
     return _distance(obs.landmarks[4], obs.landmarks[8]) / size > _LAUNCHER_MIN_GAP
 
@@ -391,7 +401,7 @@ class GestureMachine:
     ) -> None:
         """Static finger-count pose: 1-4 extended fingers select workspace 1-4."""
         cfg = self.config
-        if finger_ratios(observation.landmarks).get("thumb", 0.0) > _THUMB_EXTENDED_RATIO:
+        if _thumb_out(observation):
             # Thumb-out poses belong to launcher/screenshot-style gestures.
             self._reset_number()
             return

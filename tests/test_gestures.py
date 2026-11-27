@@ -37,7 +37,7 @@ def make_fingers(count, thumb=False, x=0.5):
         lm[pip] = Landmark(x + dx, 0.55, 0.0)
         lm[tip] = Landmark(x + dx, 0.40 if extended else 0.60, 0.0)
     lm[3] = Landmark(x - 0.07, 0.58, 0.0)
-    lm[4] = Landmark(x - 0.14, 0.55, 0.0) if thumb else Landmark(x - 0.05, 0.62, 0.0)
+    lm[4] = Landmark(x - 0.24, 0.55, 0.0) if thumb else Landmark(x - 0.05, 0.62, 0.0)
     return HandObservation(landmarks=lm, gesture="Open_Palm", score=0.9)
 
 
