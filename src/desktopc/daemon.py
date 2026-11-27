@@ -245,7 +245,7 @@ class Daemon:
             self._last_gesture = "launcher"
         if self.config.caelestia_toasts:
             title = "App launcher" if ok else "Launcher failed"
-            message = "L-shape" if ok else response
+            message = "Rock sign" if ok else response
             caelestia_toast(title, message, "apps", "success" if ok else "error")
         self.ipc.broadcast(
             {

@@ -204,32 +204,22 @@ def is_pinched(obs: HandObservation | None, cfg: GestureConfig) -> bool:
     return _distance(obs.landmarks[4], obs.landmarks[8]) / size <= _PINCH_MAX_DISTANCE
 
 
-def _thumb_out(obs: HandObservation) -> bool:
-    """Thumb tip is away from the index knuckle: sideways instead of tucked.
-
-    The MediaPipe thumb extension ratio is unreliable for a sideways thumb, so
-    this uses the tip-to-index-knuckle distance in hand-size units.
-    """
-    size = max(hand_size(obs), 1e-6)
-    return _distance(obs.landmarks[4], obs.landmarks[5]) / size > 0.45
+def _extended_pattern(landmarks: list[Landmark]) -> tuple[bool, bool, bool, bool]:
+    ratios = finger_ratios(landmarks)
+    return tuple(ratios.get(name, 0.0) > _EXTENDED_RATIO for name in _FINGERS)  # type: ignore[return-value]
 
 
 def is_launcher_pose(obs: HandObservation | None, cfg: GestureConfig) -> bool:
-    """L-shape: index up, thumb out sideways, other three fingers curled."""
+    """Rock sign: index and pinky extended, middle and ring curled.
+
+    Thumb position is ignored, so this does not depend on MediaPipe's
+    unreliable thumb detection.
+    """
     if not is_valid_hand(obs, cfg):
         return False
     assert obs is not None
-    size = hand_size(obs)
-    if size <= 0:
-        return False
-    ratios = finger_ratios(obs.landmarks)
-    if ratios.get("index", 0.0) <= _EXTENDED_RATIO:
-        return False
-    if any(ratios.get(name, 0.0) > _EXTENDED_RATIO for name in ("middle", "ring", "pinky")):
-        return False
-    if not _thumb_out(obs):
-        return False
-    return _distance(obs.landmarks[4], obs.landmarks[8]) / size > _LAUNCHER_MIN_GAP
+    index, middle, ring, pinky = _extended_pattern(obs.landmarks)
+    return index and not middle and not ring and pinky
 
 
 def _two_open_palms(hands: list[HandObservation], cfg: GestureConfig) -> bool:
@@ -357,8 +347,8 @@ class GestureMachine:
         self._kill_armed = True
         self._kill_started = None
 
-        # An L-shaped hand opens the app launcher. Check it before pinch and
-        # finger counts: the index is raised but the other fingers are curled.
+        # Index + pinky (rock sign) opens the app launcher. Check it before
+        # pinch and finger counts so split poses never become a workspace.
         if is_launcher_pose(observation, cfg):
             self.closed_fist_started = None
             self._reset_number()
@@ -401,12 +391,18 @@ class GestureMachine:
     ) -> None:
         """Static finger-count pose: 1-4 extended fingers select workspace 1-4."""
         cfg = self.config
-        if _thumb_out(observation):
-            # Thumb-out poses belong to launcher/screenshot-style gestures.
+        pattern = _extended_pattern(observation.landmarks)
+        count = 0
+        for extended in pattern:
+            if not extended:
+                break
+            count += 1
+        # Only contiguous index..pinky poses are numbers. Split poses such as
+        # index + pinky belong to other gestures and must not become a count.
+        if pattern != (True,) * count + (False,) * (4 - count) or count < 1:
             self._reset_number()
             return
-        count = finger_count(observation.landmarks)
-        if count < 1 or count > 4:
+        if count == 4 and finger_ratios(observation.landmarks).get("thumb", 0.0) > _THUMB_EXTENDED_RATIO:
             self._reset_number()
             return
 

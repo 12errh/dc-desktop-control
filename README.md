@@ -53,7 +53,7 @@ from there.
 | Open palm | Start control | Hold your palm toward the camera, fingers spread, for **0.4 s** |
 | Closed fist | Stop control | Hold a fist for **0.6 s** |
 | Pinch | Open a terminal | Touch thumb and index fingertips, hold for **0.25 s** |
-| L-shape | Open the app launcher | Thumb and index extended apart, other fingers curled, hold for **0.7 s** |
+| Rock sign | Open the app launcher | Index and pinky extended, middle and ring curled, hold for **0.7 s** |
 | 1–4 fingers | Jump to workspace 1–4 | Hold up that many fingers, thumb tucked, for **0.65 s** |
 | Both palms | Close focused window | Show both open palms for **1 s** |
 
@@ -105,7 +105,7 @@ to `~/.config/desktopc/config.json`.
 | `stop_hold_ms` | `600` | Fist hold needed to stop control |
 | `pinch_hold_ms` | `250` | Pinch hold needed to open a terminal |
 | `number_hold_ms` | `650` | Finger-pose hold needed to switch workspace |
-| `launcher_hold_ms` | `700` | L-shape hold needed to open the launcher |
+| `launcher_hold_ms` | `700` | Rock-sign hold needed to open the launcher |
 | `launcher_command` | `""` | Launcher to run; auto-detects rofi, wofi, fuzzel, anyrun, tofi, bemenu |
 | `number_max_drift` | `0.25` | Allowed hand drift during a hold (hand-size units) |
 | `mirror_x` | `true` | Treat the webcam image as mirrored |
@@ -159,6 +159,6 @@ tests/
 ```
 
 The only gestures in the engine are the six listed above. Pinch, finger
-counts and the L-shape are the stable primitives; open palm and fist are
+counts and the rock sign are the stable primitives; open palm and fist are
 holds used for on/off control. Planned gestures live in
 [GESTURES.md](GESTURES.md).

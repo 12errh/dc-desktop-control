@@ -41,6 +41,15 @@ def make_fingers(count, thumb=False, x=0.5):
     return HandObservation(landmarks=lm, gesture="Open_Palm", score=0.9)
 
 
+def make_rock(x=0.5):
+    """Index and pinky extended, middle and ring curled."""
+    obs = make_fingers(4, x=x)
+    lm = obs.landmarks
+    lm[12] = Landmark(x, 0.60, 0.0)
+    lm[16] = Landmark(x + 0.06, 0.60, 0.0)
+    return obs
+
+
 def activate(machine, t=0.0):
     machine.update(make_hand("Open_Palm"), t)
     machine.update(make_hand("Open_Palm"), t + 0.02)
@@ -229,26 +238,26 @@ def test_two_palms_close_again_after_release():
     assert len([e for e in events if e.kind == "kill"]) == 1
 
 
-def test_thumb_out_pose_is_not_a_workspace_number():
-    cfg = GestureConfig(start_hold_ms=1, number_hold_ms=100)
+def test_rock_pose_is_not_a_workspace_number():
+    cfg = GestureConfig(start_hold_ms=1, number_hold_ms=100, launcher_hold_ms=1000)
     machine = GestureMachine(cfg)
     activate(machine)
     events = []
     for i in range(8):
-        events.extend(machine.update(make_fingers(1, thumb=True), 0.1 + i * 0.1))
+        events.extend(machine.update(make_rock(), 0.1 + i * 0.1))
     assert not [e for e in events if e.kind == "workspace"]
 
 
-def test_l_shape_opens_launcher_after_hold():
+def test_rock_sign_opens_launcher_after_hold():
     cfg = GestureConfig(start_hold_ms=1, launcher_hold_ms=300)
     machine = GestureMachine(cfg)
     activate(machine)
     events = []
     for i in range(6):
-        events.extend(machine.update(make_fingers(1, thumb=True), 0.1 + i * 0.1))
+        events.extend(machine.update(make_rock(), 0.1 + i * 0.1))
     launchers = [e for e in events if e.kind == "launcher"]
     assert len(launchers) == 1, events
-    more = machine.update(make_fingers(1, thumb=True), 1.0)
+    more = machine.update(make_rock(), 1.0)
     assert not [e for e in more if e.kind == "launcher"]
 
 
@@ -257,9 +266,9 @@ def test_launcher_pose_rearms_after_drop():
     machine = GestureMachine(cfg)
     activate(machine)
     for i in range(3):
-        machine.update(make_fingers(1, thumb=True), 0.1 + i * 0.1)
+        machine.update(make_rock(), 0.1 + i * 0.1)
     machine.update(make_hand("Open_Palm"), 0.45)
     events = []
     for i in range(3):
-        events.extend(machine.update(make_fingers(1, thumb=True), 0.6 + i * 0.1))
+        events.extend(machine.update(make_rock(), 0.6 + i * 0.1))
     assert [e for e in events if e.kind == "launcher"]
