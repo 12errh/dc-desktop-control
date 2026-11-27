@@ -62,8 +62,6 @@ class GestureConfig:
     control_zone: tuple[float, float, float, float] = (0.08, 0.08, 0.92, 0.92)
     auto_sleep_seconds: int = 0
     terminal_command: str = ""
-    launcher_hold_ms: int = 700
-    launcher_command: str = ""
 
 
 _EXTENDED_RATIO = 1.12
@@ -75,6 +73,7 @@ _OPEN_PALM_CONFIDENCE = 0.55
 _FIST_CONFIDENCE = 0.60
 _KILL_HOLD_S = 1.0
 _KILL_COOLDOWN_S = 2.0
+_DESKTOP_HOLD_S = 0.8
 _LAUNCHER_MIN_GAP = 0.6  # thumb/index tips must be apart to avoid a pinch
 
 
@@ -209,17 +208,8 @@ def _extended_pattern(landmarks: list[Landmark]) -> tuple[bool, bool, bool, bool
     return tuple(ratios.get(name, 0.0) > _EXTENDED_RATIO for name in _FINGERS)  # type: ignore[return-value]
 
 
-def is_launcher_pose(obs: HandObservation | None, cfg: GestureConfig) -> bool:
-    """Rock sign: index and pinky extended, middle and ring curled.
-
-    Thumb position is ignored, so this does not depend on MediaPipe's
-    unreliable thumb detection.
-    """
-    if not is_valid_hand(obs, cfg):
-        return False
-    assert obs is not None
-    index, middle, ring, pinky = _extended_pattern(obs.landmarks)
-    return index and not middle and not ring and pinky
+def _two_fists(hands: list[HandObservation], cfg: GestureConfig) -> bool:
+    return len(hands) == 2 and all(is_valid_hand(h, cfg) and is_fist(h, cfg) for h in hands)
 
 
 def _two_open_palms(hands: list[HandObservation], cfg: GestureConfig) -> bool:
@@ -249,9 +239,8 @@ class GestureMachine:
         self._number_count = 0
         self._number_emitted: int | None = None
         self._number_cooldown_until = 0.0
-        self._launcher_started: float | None = None
-        self._launcher_anchor: tuple[float, float] | None = None
-        self._launcher_emitted = False
+        self._desktop_started: float | None = None
+        self._desktop_armed = True
         self._kill_started: float | None = None
         self._kill_cooldown_until = 0.0
         self._kill_armed = True
@@ -268,9 +257,6 @@ class GestureMachine:
     def reset_pose(self) -> None:
         self._pinch_active = False
         self._pinch_started = None
-        self._launcher_started = None
-        self._launcher_anchor = None
-        self._launcher_emitted = False
         self._reset_number()
 
     def update(
@@ -347,17 +333,23 @@ class GestureMachine:
         self._kill_armed = True
         self._kill_started = None
 
-        # Index + pinky (rock sign) opens the app launcher. Check it before
-        # pinch and finger counts so split poses never become a workspace.
-        if is_launcher_pose(observation, cfg):
+        # Both hands as fists toggles the special workspace, showing the
+        # desktop. This must run before the single-fist stop.
+        if _two_fists(hands, cfg):
             self.closed_fist_started = None
-            self._reset_number()
-            self._update_launcher(observation, now, events)
+            self.reset_pose()
+            if self._desktop_armed:
+                if self._desktop_started is None:
+                    self._desktop_started = now
+                progress = min(1.0, (now - self._desktop_started) / _DESKTOP_HOLD_S)
+                events.append(
+                    GestureEvent("hold_progress", now, gesture="Two_Fists", progress=progress)
+                )
+                if progress >= 1.0:
+                    self._desktop_armed = False
+                    events.append(GestureEvent("desktop", now, gesture="Two_Fists", progress=1.0))
             return events
-
-        self._launcher_started = None
-        self._launcher_anchor = None
-        self._launcher_emitted = False
+        self._desktop_armed = True
 
         # A pinched thumb and index finger opens a terminal. The pinch is
         # consumed here so a fist-like curl cannot also stop control.
@@ -442,28 +434,6 @@ class GestureMachine:
             )
         )
 
-    def _update_launcher(
-        self, observation: HandObservation, now: float, emit: list[GestureEvent]
-    ) -> None:
-        cfg = self.config
-        if self._launcher_emitted:
-            return
-        cx, cy = hand_center(observation)
-        size = max(hand_size(observation), 1e-6)
-        if self._launcher_anchor is None or self._launcher_started is None:
-            self._launcher_anchor = (cx, cy)
-            self._launcher_started = now
-            return
-        drift = math.hypot(cx - self._launcher_anchor[0], cy - self._launcher_anchor[1]) / size
-        if drift > cfg.number_max_drift:
-            self._launcher_anchor = (cx, cy)
-            self._launcher_started = now
-            return
-        progress = min(1.0, (now - self._launcher_started) * 1000.0 / cfg.launcher_hold_ms)
-        emit.append(GestureEvent("hold_progress", now, gesture="L_Shape", progress=progress))
-        if progress >= 1.0:
-            self._launcher_emitted = True
-            emit.append(GestureEvent("launcher", now, gesture="L_Shape", progress=1.0))
 
     def _update_pinch(
         self,

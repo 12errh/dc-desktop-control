@@ -99,6 +99,32 @@ def dispatch_workspace_number(number: int) -> tuple[bool, str]:
     return _dispatch_selector(str(max(1, int(number))))
 
 
+def toggle_desktop() -> tuple[bool, str]:
+    """Toggle the special workspace that shows the desktop."""
+    lua = is_lua_config()
+    dispatcher = 'hl.dsp.workspace.toggle_special("magic")' if lua else "togglespecialworkspace magic"
+    try:
+        response = _send(f"dispatch {dispatcher}")
+        text = response.strip()
+        if text.lower().startswith(("error", "unknown", "invalid")):
+            return False, text
+        return True, text
+    except Exception as exc:
+        if lua:
+            return False, str(exc)
+        try:
+            result = subprocess.run(
+                ["hyprctl", "dispatch", "togglespecialworkspace", "magic"],
+                capture_output=True,
+                text=True,
+                timeout=2,
+            )
+            text = (result.stdout or result.stderr).strip()
+            return result.returncode == 0, text or str(exc)
+        except Exception as fallback_exc:
+            return False, str(fallback_exc)
+
+
 def kill_active() -> tuple[bool, str]:
     """Close the focused window."""
     lua = is_lua_config()

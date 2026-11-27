@@ -12,7 +12,7 @@ from .caelestia import toast as caelestia_toast
 from .camera import Camera
 from .config import Config, config_dir
 from .gestures import GestureMachine, GestureState, hand_size
-from .apps import launch_launcher, launch_terminal
+from .apps import launch_terminal
 from .hypr import active_workspace, dispatch_workspace_number, kill_active
 from .ipc import IpcServer
 from .models import ensure_gesture_recognizer
@@ -153,8 +153,8 @@ class Daemon:
                     self._notify_state()
                 elif event.kind == "terminal":
                     self._handle_terminal()
-                elif event.kind == "launcher":
-                    self._handle_launcher()
+                elif event.kind == "desktop":
+                    self._handle_desktop()
                 elif event.kind == "workspace" and event.value is not None:
                     self._handle_workspace_number(int(event.value))
                 elif event.kind == "kill":
@@ -216,6 +216,23 @@ class Daemon:
             pass
         return False
 
+    def _handle_desktop(self) -> None:
+        ok, response = toggle_desktop()
+        self._last_gesture = "show_desktop" if ok else "show_desktop_failed"
+        self.log.info("show desktop gesture -> %s (%s)", ok, response)
+        try:
+            self.toast.send("Show desktop", "Two fists" if ok else response, "desktop_windows")
+        except Exception:
+            self.log.debug("toast failed", exc_info=True)
+        self._broadcast(
+            {
+                "type": "gesture",
+                "name": "show_desktop",
+                "ok": ok,
+                "response": response,
+            }
+        )
+
     def _handle_terminal(self) -> None:
         ok, response = launch_terminal(self.config.gestures.terminal_command)
         if not ok:
@@ -236,25 +253,6 @@ class Daemon:
             }
         )
 
-    def _handle_launcher(self) -> None:
-        ok, response = launch_launcher(self.config.gestures.launcher_command)
-        if not ok:
-            self._last_error = f"launcher failed: {response}"
-            self._last_gesture = "launcher_failed"
-        else:
-            self._last_gesture = "launcher"
-        if self.config.caelestia_toasts:
-            title = "App launcher" if ok else "Launcher failed"
-            message = "Rock sign" if ok else response
-            caelestia_toast(title, message, "apps", "success" if ok else "error")
-        self.ipc.broadcast(
-            {
-                "type": "gesture",
-                "name": "launcher",
-                "ok": ok,
-                "response": response,
-            }
-        )
 
     def _handle_workspace_number(self, number: int) -> None:
         ok, response = dispatch_workspace_number(number)

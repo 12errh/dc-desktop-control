@@ -608,7 +608,7 @@ ShellRoot {
 
                         DcSection {
                             title: "Gestures"
-                            description: "Pinch opens a terminal, rock sign opens apps, 1–4 fingers jump workspaces. Both palms close the focused window."
+                            description: "Pinch opens a terminal, 1–4 fingers jump workspaces. Both fists show the desktop; both palms close the focused window."
                             DcRow {
                                 label: "Finger hold"
                                 hint: "How long the pose must stay still."
